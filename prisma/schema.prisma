@@ -38,13 +38,14 @@ model Goal {
 }
 
 model WasteRecord {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   goalId    String
-  goal      Goal     @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  goal      Goal      @relation(fields: [goalId], references: [id], onDelete: Cascade)
   date      DateTime
-  amount    Decimal  @db.Decimal(12, 2)
+  amount    Decimal   @db.Decimal(12, 2)
   memo      String?
-  createdAt DateTime @default(now())
+  tweetedAt DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([goalId])
 }

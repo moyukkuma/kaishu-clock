@@ -9,6 +9,7 @@ import { WasteForm } from "@/components/WasteForm";
 import { WasteList } from "@/components/WasteList";
 import { AssetRecordForm } from "@/components/AssetRecordForm";
 import { AssetRecordList } from "@/components/AssetRecordList";
+import { ShareButton } from "@/components/ShareButton";
 import { SignOutButton } from "@/components/SignOutButton";
 
 interface WasteRecordItem {
@@ -116,6 +117,7 @@ export default function DashboardPage() {
           <Link href="/goal" className="text-sm text-neutral-400 hover:text-neutral-100">
             目標を編集
           </Link>
+          <ShareButton />
           <SignOutButton />
         </div>
       </header>
