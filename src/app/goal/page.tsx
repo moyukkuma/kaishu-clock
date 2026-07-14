@@ -4,13 +4,32 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
+interface InvestmentAccountData {
+  id: string;
+  name: string;
+  initialAssetAmount: number;
+  initialProfitLossAmount: number;
+}
+
 interface GoalData {
   id: string;
   title: string;
   targetAmount: number;
   startDate: string;
   dailyPaceAmount: number;
+  investmentAccounts: InvestmentAccountData[];
 }
+
+interface AccountFormState {
+  name: string;
+  initialAssetAmount: string;
+  initialProfitLossAmount: string;
+}
+
+const emptyAccounts: AccountFormState[] = [
+  { name: "口座1", initialAssetAmount: "", initialProfitLossAmount: "0" },
+  { name: "口座2", initialAssetAmount: "", initialProfitLossAmount: "0" },
+];
 
 function toDateInputValue(date: string | undefined): string {
   if (!date) return new Date().toISOString().slice(0, 10);
@@ -24,6 +43,7 @@ export default function GoalPage() {
   const [targetAmount, setTargetAmount] = useState("");
   const [startDate, setStartDate] = useState(toDateInputValue(undefined));
   const [dailyPaceAmount, setDailyPaceAmount] = useState("");
+  const [accounts, setAccounts] = useState<AccountFormState[]>(emptyAccounts);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -38,10 +58,28 @@ export default function GoalPage() {
           setTargetAmount(String(data.targetAmount));
           setStartDate(toDateInputValue(data.startDate));
           setDailyPaceAmount(String(data.dailyPaceAmount));
+          if (data.investmentAccounts.length > 0) {
+            setAccounts(
+              emptyAccounts.map((fallback, i) => {
+                const existing = data.investmentAccounts[i];
+                return existing
+                  ? {
+                      name: existing.name,
+                      initialAssetAmount: String(existing.initialAssetAmount),
+                      initialProfitLossAmount: String(existing.initialProfitLossAmount),
+                    }
+                  : fallback;
+              })
+            );
+          }
         }
       })
       .finally(() => setIsLoading(false));
   }, []);
+
+  const updateAccount = (index: number, field: keyof AccountFormState, value: string) => {
+    setAccounts((prev) => prev.map((a, i) => (i === index ? { ...a, [field]: value } : a)));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,6 +91,11 @@ export default function GoalPage() {
       targetAmount: Number(targetAmount),
       startDate,
       dailyPaceAmount: Number(dailyPaceAmount),
+      accounts: accounts.map((a) => ({
+        name: a.name || "口座",
+        initialAssetAmount: Number(a.initialAssetAmount) || 0,
+        initialProfitLossAmount: Number(a.initialProfitLossAmount) || 0,
+      })),
     };
 
     const res = await fetch("/api/goal", {
@@ -145,6 +188,45 @@ export default function GoalPage() {
             onChange={(e) => setDailyPaceAmount(e.target.value)}
             className="w-full rounded border border-neutral-700 bg-neutral-800 px-3 py-2 text-neutral-100 outline-none focus:border-amber-500"
           />
+        </div>
+
+        <div className="space-y-3 border-t border-neutral-800 pt-4">
+          <h2 className="text-sm font-semibold text-neutral-300">証券口座（節約開始時点の初期値）</h2>
+          <p className="text-xs text-neutral-500">
+            評価損益は証券会社が出す通算損益をそのまま入力してください。そこからの増減分だけが残額計算に使われます。
+          </p>
+          {accounts.map((account, i) => (
+            <div key={i} className="space-y-2 rounded border border-neutral-800 p-3">
+              <input
+                type="text"
+                required
+                placeholder={`口座${i + 1}の名称`}
+                value={account.name}
+                onChange={(e) => updateAccount(i, "name", e.target.value)}
+                className="w-full rounded border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-100 outline-none focus:border-amber-500"
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  step="0.01"
+                  placeholder="初期資産（円）"
+                  value={account.initialAssetAmount}
+                  onChange={(e) => updateAccount(i, "initialAssetAmount", e.target.value)}
+                  className="rounded border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-100 outline-none focus:border-amber-500"
+                />
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="初期評価損益（円）"
+                  value={account.initialProfitLossAmount}
+                  onChange={(e) => updateAccount(i, "initialProfitLossAmount", e.target.value)}
+                  className="rounded border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-100 outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+          ))}
         </div>
 
         {error && <p className="text-sm text-red-500">{error}</p>}

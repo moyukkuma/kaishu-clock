@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { calculateProgress } from "@/lib/progress";
+import { calculateInvestmentTotals, calculateProgress } from "@/lib/progress";
 import { LedDisplay } from "@/components/LedDisplay";
 import { ProgressBar } from "@/components/ProgressBar";
 import { WasteForm } from "@/components/WasteForm";
 import { WasteList } from "@/components/WasteList";
+import { AssetRecordForm } from "@/components/AssetRecordForm";
+import { AssetRecordList } from "@/components/AssetRecordList";
 import { SignOutButton } from "@/components/SignOutButton";
 
 interface WasteRecordItem {
@@ -16,6 +18,21 @@ interface WasteRecordItem {
   memo: string | null;
 }
 
+interface AssetRecordItem {
+  id: string;
+  date: string;
+  assetAmount: number;
+  profitLossAmount: number;
+}
+
+interface InvestmentAccountData {
+  id: string;
+  name: string;
+  initialAssetAmount: number;
+  initialProfitLossAmount: number;
+  assetRecords: AssetRecordItem[];
+}
+
 interface GoalData {
   id: string;
   title: string;
@@ -23,6 +40,7 @@ interface GoalData {
   startDate: string;
   dailyPaceAmount: number;
   wasteRecords: WasteRecordItem[];
+  investmentAccounts: InvestmentAccountData[];
 }
 
 export default function DashboardPage() {
@@ -77,6 +95,16 @@ export default function DashboardPage() {
     now
   );
 
+  const investmentTotals = calculateInvestmentTotals(
+    goal.investmentAccounts.map((a) => ({
+      initialAssetAmount: a.initialAssetAmount,
+      initialProfitLossAmount: a.initialProfitLossAmount,
+      latestAssetAmount: a.assetRecords[0]?.assetAmount ?? null,
+      latestProfitLossAmount: a.assetRecords[0]?.profitLossAmount ?? null,
+    })),
+    progress.remainingAmount
+  );
+
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8">
       <header className="flex items-center justify-between">
@@ -94,8 +122,25 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <LedDisplay value={progress.recoveredAmount} label="回収済み累計額" colorClass="text-amber-400" />
-        <LedDisplay value={progress.remainingAmount} label="残額" colorClass="text-red-400" />
+        <LedDisplay value={progress.remainingAmount} label="残額（節約ペース）" colorClass="text-red-400" decimals={2} />
       </div>
+
+      {goal.investmentAccounts.length > 0 && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <LedDisplay
+            value={investmentTotals.remainingAfterAssetGrowth}
+            label="残額（資産増加を相殺）"
+            colorClass="text-sky-400"
+            decimals={2}
+          />
+          <LedDisplay
+            value={investmentTotals.remainingAfterProfitLoss}
+            label="残額（評価損益を相殺）"
+            colorClass="text-emerald-400"
+            decimals={2}
+          />
+        </div>
+      )}
 
       <ProgressBar progressRate={progress.progressRate} />
 
@@ -104,10 +149,24 @@ export default function DashboardPage() {
         {wasteTotal > 0 && (
           <span className="text-red-400"> （無駄遣い +¥{wasteTotal.toLocaleString("ja-JP")}）</span>
         )}
+        {goal.investmentAccounts.length > 0 && (
+          <span className="block">
+            資産増加合計: ¥{investmentTotals.assetGrowthTotal.toLocaleString("ja-JP", { maximumFractionDigits: 2 })}
+            {" ／ "}
+            評価損益合計: ¥{investmentTotals.profitLossTotal.toLocaleString("ja-JP", { maximumFractionDigits: 2 })}
+          </span>
+        )}
       </div>
 
       <WasteForm onAdded={fetchGoal} />
       <WasteList records={goal.wasteRecords} onDeleted={fetchGoal} />
+
+      {goal.investmentAccounts.length > 0 && (
+        <>
+          <AssetRecordForm accounts={goal.investmentAccounts} onAdded={fetchGoal} />
+          <AssetRecordList accounts={goal.investmentAccounts} onDeleted={fetchGoal} />
+        </>
+      )}
     </div>
   );
 }
