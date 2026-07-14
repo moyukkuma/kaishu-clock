@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kaishu
+      POSTGRES_PASSWORD: kaishu
+      POSTGRES_DB: kaishu_clock
+    ports:
+      - "5432:5432"
+    volumes:
+      - kaishu_clock_db_data:/var/lib/postgresql/data
+
+volumes:
+  kaishu_clock_db_data:

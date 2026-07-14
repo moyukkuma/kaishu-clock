@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 回収状況表示板（kaishu-clock）
 
-## Getting Started
+大きな支出（例: 指輪代）を目標金額として設定し、日々の節約ペースと「無駄遣い」の記録によって
+回収の進捗をリアルタイムに可視化するWebアプリ。夕張市の「借金時計」をモチーフにしたLED風表示。
 
-First, run the development server:
+無駄遣いを記録すると実効目標額（目標額 + 無駄遣い合計）が増える＝借金時計のテーマ通り「無駄遣い＝借金が増える」仕様。
+
+## 技術スタック
+
+- Next.js (App Router) + TypeScript
+- PostgreSQL（Docker Compose）+ Prisma
+- NextAuth.js (Auth.js v5, Credentials Provider) + bcryptjs
+
+## セットアップ
 
 ```bash
+# 1. PostgreSQLコンテナを起動
+docker compose up -d
+
+# 2. 依存関係インストール
+npm install
+
+# 3. .env を作成（DATABASE_URL と AUTH_SECRET を設定）
+cp .env.example .env
+# AUTH_SECRET は以下で生成できます
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+
+# 4. マイグレーション実行
+npx prisma migrate dev
+
+# 5. 開発サーバー起動
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+http://localhost:3000 を開き、新規登録 → 目標設定 → ダッシュボードで回収状況を確認できます。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 主な画面・API
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| パス | 内容 |
+|---|---|
+| `/register`, `/login` | ユーザー登録・ログイン |
+| `/` | ダッシュボード（LED風カウントアップ表示・進捗バー・無駄遣い記録） |
+| `/goal` | 目標（目標額・開始日・1日あたりの節約ペース）の設定・編集 |
+| `/api/goal` | 目標のCRUD |
+| `/api/waste`, `/api/waste/[id]` | 無駄遣い記録の作成・削除 |
 
-## Learn More
+## 進捗計算ロジック（`src/lib/progress.ts`）
 
-To learn more about Next.js, take a look at the following resources:
+- 実効目標額 = 目標金額 + 無駄遣い記録の合計
+- 回収済み累計額 = 1日あたりの節約ペース ÷ 86400秒 × 開始日からの経過秒数
+- 達成率 = 回収済み累計額 ÷ 実効目標額 × 100
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+秒単位のカウントアップはクライアント側で `setInterval` により計算しており、サーバーからのリアルタイムプッシュは不要。
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 将来的なAWS移行について
 
-## Deploy on Vercel
+ローカル完結（Docker PostgreSQL）から、以下のような構成への移行を想定できる作りにしてある。
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- DB: PostgreSQL → Amazon RDS for PostgreSQL
+- ホスティング: `npm run dev` → AWS Amplify Hosting（Next.js SSR対応）
+- 認証: Credentials Provider → Amazon Cognito 等に差し替え

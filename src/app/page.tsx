@@ -1,65 +1,113 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { calculateProgress } from "@/lib/progress";
+import { LedDisplay } from "@/components/LedDisplay";
+import { ProgressBar } from "@/components/ProgressBar";
+import { WasteForm } from "@/components/WasteForm";
+import { WasteList } from "@/components/WasteList";
+import { SignOutButton } from "@/components/SignOutButton";
+
+interface WasteRecordItem {
+  id: string;
+  date: string;
+  amount: number;
+  memo: string | null;
+}
+
+interface GoalData {
+  id: string;
+  title: string;
+  targetAmount: number;
+  startDate: string;
+  dailyPaceAmount: number;
+  wasteRecords: WasteRecordItem[];
+}
+
+export default function DashboardPage() {
+  const [goal, setGoal] = useState<GoalData | null | undefined>(undefined);
+  const [now, setNow] = useState(() => new Date());
+
+  const fetchGoal = useCallback(() => {
+    fetch("/api/goal")
+      .then((res) => res.json())
+      .then((data: GoalData | null) => setGoal(data));
+  }, []);
+
+  useEffect(() => {
+    fetchGoal();
+  }, [fetchGoal]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  if (goal === undefined) {
+    return (
+      <div className="flex flex-1 items-center justify-center text-neutral-500">
+        読み込み中...
+      </div>
+    );
+  }
+
+  if (goal === null) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4">
+        <p className="text-neutral-400">まだ目標が設定されていません</p>
+        <Link
+          href="/goal"
+          className="rounded bg-amber-500 px-4 py-2 font-semibold text-neutral-950 hover:bg-amber-400"
+        >
+          目標を設定する
+        </Link>
+      </div>
+    );
+  }
+
+  const wasteTotal = goal.wasteRecords.reduce((sum, w) => sum + w.amount, 0);
+  const progress = calculateProgress(
+    {
+      targetAmount: goal.targetAmount,
+      startDate: goal.startDate,
+      dailyPaceAmount: goal.dailyPaceAmount,
+      wasteTotal,
+    },
+    now
+  );
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8">
+      <header className="flex items-center justify-between">
+        <div>
+          <h1 className="text-lg font-bold text-neutral-100">{goal.title}</h1>
+          <p className="text-xs text-neutral-500">回収状況表示板</p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <div className="flex items-center gap-4">
+          <Link href="/goal" className="text-sm text-neutral-400 hover:text-neutral-100">
+            目標を編集
+          </Link>
+          <SignOutButton />
         </div>
-      </main>
+      </header>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <LedDisplay value={progress.recoveredAmount} label="回収済み累計額" colorClass="text-amber-400" />
+        <LedDisplay value={progress.remainingAmount} label="残額" colorClass="text-red-400" />
+      </div>
+
+      <ProgressBar progressRate={progress.progressRate} />
+
+      <div className="text-center text-sm text-neutral-500">
+        実効目標額: ¥{Math.floor(progress.effectiveTarget).toLocaleString("ja-JP")}
+        {wasteTotal > 0 && (
+          <span className="text-red-400"> （無駄遣い +¥{wasteTotal.toLocaleString("ja-JP")}）</span>
+        )}
+      </div>
+
+      <WasteForm onAdded={fetchGoal} />
+      <WasteList records={goal.wasteRecords} onDeleted={fetchGoal} />
     </div>
   );
 }
